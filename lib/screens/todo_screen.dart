@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
+import '../api/todo_api.dart';
+import '../models/todo.dart';
 
-class Todo {
-  final int id;
-  final String title;
-  Todo(this.id, this.title);
-  bool done = false;
-}
+//this needs to change for the retry test
+const _path = '/todos';
 
 class TodoPage extends StatefulWidget {
   const TodoPage({super.key});
@@ -15,35 +13,72 @@ class TodoPage extends StatefulWidget {
 
 class _TodoPageState extends State<TodoPage> {
   final _todos = <Todo>[];
-  final _input = TextEditingController(); 
-  int _nextId = 0;
+  final _input = TextEditingController();
+  final _log = <String>[];
+  int _nextId = 1000;
+  bool _loading = true;
+  String? _error;
 
   Todo? _lastDeletedTodo;
   int? _lastDeletedIndex;
 
   @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
   void dispose() {
-    _input.dispose(); 
+    _input.dispose();
     super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+      _log.clear();
+    });
+    try {
+      final todos = await fetchTodos(
+        path: _path,
+        onLog: (m) => setState(() => _log.add(m)),
+      );
+      setState(() {
+        _todos
+          ..clear()
+          ..addAll(todos);
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _error = 'Could not load todos';
+        _loading = false;
+      });
+    }
   }
 
   void _add() {
     if (_input.text.isEmpty) return;
     setState(() {
-      _todos.add(Todo(_nextId++, _input.text)); 
+      _todos.add(Todo(
+        userId: 1,
+        id: _nextId++,
+        title: _input.text,
+        completed: false,
+      ));
     });
     _input.clear();
   }
 
   void _toggle(Todo todo) {
-    todo.done=!todo.done;
-    //fix is to set state setState(() => todo.done = !todo.done);
+    final i = _todos.indexWhere((t) => t.id == todo.id);
+    setState(() => _todos[i] = todo.copyWith(completed: !todo.completed));
   }
 
   void _remove(Todo todo) {
-    setState(() {
-      _todos.removeWhere((t) => t.id == todo.id); 
-    });
+    setState(() => _todos.removeWhere((t) => t.id == todo.id));
   }
 
   void _restore() {
@@ -54,22 +89,52 @@ class _TodoPageState extends State<TodoPage> {
     }
   }
 
-  int _countDone() {
-    int done = 0;
-    for (var i = 0; i <= _todos.length; i++) { //index goes crazy
-      done += _todos[i].done ? 1 : 0;
+  int _countDone() => _todos.where((t) => t.completed).length;
+
+  Widget _buildList() {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error!),
+            TextButton(onPressed: _load, child: const Text('Try again')),
+          ],
+        ),
+      );
     }
-    return done;
+    if (_todos.isEmpty) return const Center(child: Text('Nothing to do yet.'));
+
+    return ListView.builder(
+      itemCount: _todos.length,
+      itemBuilder: (context, i) {
+        final todo = _todos[i];
+        return Dismissible(
+          key: ValueKey(todo.id),
+          direction: DismissDirection.endToStart,
+          background: Container(color: Colors.red),
+          onDismissed: (_) {
+            _lastDeletedIndex = _todos.indexOf(todo);
+            _lastDeletedTodo = todo;
+            _remove(todo);
+
+            ScaffoldMessenger.of(context).clearSnackBars();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Todo deleted'),
+                action: SnackBarAction(label: 'Undo', onPressed: _restore),
+              ),
+            );
+          },
+          child: TodoTile(todo: todo, onToggle: () => _toggle(todo)),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    String? _filter;
-    
-    final visible = _todos.where(
-      //(t) => t.title.contains(_filter!));
-      (t) => t.title.contains(_filter ?? '')).toList(); //account for null
-      
     return Scaffold(
       appBar: AppBar(title: Text('Todo (Done: ${_countDone()})')),
       body: Column(
@@ -81,43 +146,22 @@ class _TodoPageState extends State<TodoPage> {
               decoration: const InputDecoration(hintText: 'Enter new todo'),
             ),
           ),
-          Expanded(
-            child: visible.isEmpty
-                ? const Center(child: Text('Nothing to do yet.'))
-                : ListView.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (context, i) {
-                      final todo = visible[i];
-                      return Dismissible(
-                        key: ValueKey(todo.id), 
-                        direction: DismissDirection.endToStart, 
-                        background: Container(color: Colors.red), 
-                        onDismissed: (_) {
-
-                          _lastDeletedIndex = _todos.indexOf(todo);
-                          _lastDeletedTodo = todo;
-                          
-                          _remove(todo);
-                          
-                          ScaffoldMessenger.of(context).clearSnackBars();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: const Text('Todo deleted'),
-                              action: SnackBarAction(
-                                label: 'Undo', 
-                                onPressed: _restore, 
-                              ),
-                            ), 
-                          );
-                        },
-                        child: TodoTile(
-                          todo: todo,
-                          onToggle: () => _toggle(todo),
-                        ),
-                      );
-                    },
-                  ),
-          ),
+          Expanded(child: _buildList()),
+          // Retry log, visible on screen for the presentation
+          if (_log.isNotEmpty)
+            Container(
+              height: 120,
+              width: double.infinity,
+              color: Colors.black12,
+              padding: const EdgeInsets.all(8),
+              child: ListView(
+                children: [
+                  const Text('Retry log',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  ..._log.map(Text.new),
+                ],
+              ),
+            ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
@@ -138,7 +182,7 @@ class TodoTile extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: Checkbox(
-          value: todo.done,
+          value: todo.completed,
           onChanged: (_) => onToggle(),
         ),
         title: Text(todo.title),

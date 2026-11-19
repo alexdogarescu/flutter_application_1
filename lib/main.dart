@@ -6,21 +6,15 @@ import 'models/book.dart';
 import 'models/magazine.dart';
 import 'models/library_item.dart';
 import 'screens/todo_screen.dart';
+import 'models/todo.dart';
 
-void main() => runApp(MaterialApp(home: TodoPage()));
-
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'ADMD App',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-    );
-  }
+void main() {
+  // Task I: equality check
+  const a = Todo(userId: 1, id: 1, title: 'test', completed: false);
+  const b = Todo(userId: 1, id: 1, title: 'test', completed: false);
+  print(a == b); // true
+ 
+  runApp(MaterialApp(home: TodoPage()));
 }
 
 class UsersPage extends StatelessWidget {
