@@ -11,10 +11,10 @@ class Todo extends Equatable {
   final bool completed;
 
   const Todo({
-    required this.userId,
+    this.userId = 1,
     required this.id,
     required this.title,
-    required this.completed,
+    this.completed = false,
   });
 
   factory Todo.fromJson(Map<String, dynamic> j) => _$TodoFromJson(j);

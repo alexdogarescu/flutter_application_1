@@ -5,16 +5,21 @@ import 'models/library.dart';
 import 'models/book.dart';
 import 'models/magazine.dart';
 import 'models/library_item.dart';
-import 'screens/todo_screen.dart';
-import 'models/todo.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'todos/cubit/todo_cubit.dart'; //task I
+import 'todos/bloc/todo_bloc.dart'; //task II
+import 'todos/bloc/todo_event.dart';
+import 'todos/todo_repository.dart';
+import 'todos/screens/todo_screen.dart';
 
 void main() {
-  // Task I: equality check
-  const a = Todo(userId: 1, id: 1, title: 'test', completed: false);
-  const b = Todo(userId: 1, id: 1, title: 'test', completed: false);
-  print(a == b); // true
- 
-  runApp(MaterialApp(home: TodoPage()));
+  runApp(
+    BlocProvider(
+      //create: (_) => TodoCubit()..load(),
+      create: (_) => TodoBloc(TodoRepository())..add(LoadTodos()),
+      child: const MaterialApp(home: TodoScreen()),
+    ),
+  );
 }
 
 class UsersPage extends StatelessWidget {
